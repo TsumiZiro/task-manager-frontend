@@ -11,3 +11,6 @@ export default defineConfig({
     },
   },
 });
+
+/* Falta. VITE_API_URL=/api pero no encuenytro donde colcarlo en este archivo
+ */
