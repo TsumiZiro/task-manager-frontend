@@ -9,6 +9,7 @@ interface TaskListState {
   meta: PageMeta;
   status: RequestStatus;
   errorMessage: string;
+  queryKey: string;
 }
 const EMPTY_META: PageMeta = {
   page: 1,
@@ -25,31 +26,29 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
     meta: { ...EMPTY_META, page, limit },
     status: "idle",
     errorMessage: "",
+    queryKey: "",
   });
   const [reloadKey, setReloadKey] = useState(0);
   const reload = useCallback(() => {
     setReloadKey((current) => current + 1);
   }, []);
+  const queryKey = JSON.stringify([
+    accessToken,
+    page,
+    limit,
+    search,
+    statusFilter,
+    sortBy,
+    order,
+    reloadKey,
+  ]);
   useEffect(() => {
     if (!accessToken) {
-      setState({
-        tasks: [],
-        meta: { ...EMPTY_META, page, limit },
-        status: "idle",
-        errorMessage: "",
-      });
       return;
     }
-    //Añadido por el programa
     const token = accessToken;
-    //
     const controller = new AbortController();
     async function load(): Promise<void> {
-      setState((current) => ({
-        ...current,
-        status: "loading",
-        errorMessage: "",
-      }));
       try {
         const response = await listTasks(
           {
@@ -60,9 +59,7 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
             sortBy,
             order,
           },
-          //Modificado por el programa *AccessToken*
-            token,
-            //
+          token,
           controller.signal,
         );
         setState({
@@ -70,6 +67,7 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
           meta: response.meta,
           status: response.data.length === 0 ? "empty" : "success",
           errorMessage: "",
+          queryKey,
         });
       } catch (error) {
         if (isAbortError(error)) {
@@ -80,6 +78,7 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
           meta: { ...EMPTY_META, page, limit },
           status: "error",
           errorMessage: getHttpErrorMessage(error),
+          queryKey,
         });
       }
     }
@@ -87,6 +86,7 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
     return () => controller.abort();
   }, [
     accessToken,
+    queryKey,
     page,
     limit,
     search,
@@ -95,5 +95,23 @@ export function useTaskList(query: TaskListQuery, accessToken: string | null) {
     order,
     reloadKey,
   ]);
+  if (!accessToken) {
+    return {
+      tasks: [],
+      meta: { ...EMPTY_META, page, limit },
+      status: "idle" as const,
+      errorMessage: "",
+      reload,
+    };
+  }
+  if (state.queryKey !== queryKey) {
+    return {
+      tasks: [],
+      meta: { ...EMPTY_META, page, limit },
+      status: "loading" as const,
+      errorMessage: "",
+      reload,
+    };
+  }
   return { ...state, reload };
 }

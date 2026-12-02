@@ -36,7 +36,6 @@ export default function App() {
   const loadProtectedData = useCallback(
     async (accessToken: string): Promise<void> => {
       try {
-        setBusy(true);
         const [meResponse, taskResponse] = await Promise.all([
           apiRequest<ApiEnvelope<{ user: User }>>(
             "/api/auth/me",
@@ -63,7 +62,7 @@ export default function App() {
     [clearSession],
   );
   useEffect(() => {
-    if (token) void loadProtectedData(token);
+    if (token) void Promise.resolve().then(() => loadProtectedData(token));
   }, [loadProtectedData, token]);
   const handleLogin = async (
     event: FormEvent<HTMLFormElement>,
@@ -155,7 +154,11 @@ export default function App() {
             <div className="section-heading">
               <h2>Tareas recuperadas</h2>
               <button
-                onClick={() => token && void loadProtectedData(token)}
+                onClick={() => {
+                  if (!token) return;
+                  setBusy(true);
+                  void loadProtectedData(token);
+                }}
                 disabled={busy}
               >
                 Actualizar

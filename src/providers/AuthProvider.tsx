@@ -50,8 +50,6 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [endSession]);
   const validateSession = useCallback(
     async (token: string, signal?: AbortSignal): Promise<void> => {
-      setStatus("checking");
-      setSessionMessage("");
       try {
         const response = await getAuthenticatedUser(token, signal);
         setUser(response.data.user);
@@ -76,7 +74,9 @@ export function AuthProvider({ children }: AuthProviderProps) {
       return;
     }
     const controller = new AbortController();
-    void validateSession(initialToken, controller.signal);
+    void Promise.resolve().then(() =>
+      validateSession(initialToken, controller.signal),
+    );
     return () => controller.abort();
   }, [initialToken, validateSession]);
   const login = useCallback(
@@ -107,6 +107,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       endSession("Inicia sesión para continuar.");
       return;
     }
+    setStatus("checking");
+    setSessionMessage("");
     await validateSession(accessToken);
   }, [accessToken, endSession, validateSession]);
   const clearSessionMessage = useCallback(

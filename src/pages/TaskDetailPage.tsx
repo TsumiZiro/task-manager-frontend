@@ -21,43 +21,40 @@ export function TaskDetailPage() {
   const [status, setStatus] = useState<DetailStatus>("loading");
   const [errorMessage, setErrorMessage] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadedKey, setLoadedKey] = useState("");
   const [isDeleting, setIsDeleting] = useState(false);
   const canDelete = user?.role === "admin";
+  const requestKey = JSON.stringify([taskId, accessToken, reloadKey]);
   useEffect(() => {
-    if (!taskId) {
-      setStatus("not-found");
-      return;
-    }
-    if (!accessToken) {
-      setStatus("error");
-      setErrorMessage("La sesión no está disponible.");
-      return;
-    }
+    if (!taskId || !accessToken) return;
+    const id = taskId;
+    const token = accessToken;
     const controller = new AbortController();
     async function loadTask(): Promise<void> {
-      setStatus("loading");
-      setErrorMessage("");
       try {
         const response = await getTaskById(
-          taskId as string,
-          accessToken as string,
+          id,
+          token,
           controller.signal,
         );
         setTask(response.data);
         setStatus("success");
+        setLoadedKey(requestKey);
       } catch (error) {
         if (isAbortError(error)) return;
         if (isHttpError(error) && error.status === 404) {
           setStatus("not-found");
+          setLoadedKey(requestKey);
           return;
         }
         setStatus("error");
         setErrorMessage(getHttpErrorMessage(error));
+        setLoadedKey(requestKey);
       }
     }
     void loadTask();
     return () => controller.abort();
-  }, [taskId, accessToken, reloadKey]);
+  }, [taskId, accessToken, reloadKey, requestKey]);
   async function handleDelete(): Promise<void> {
     if (!task || !accessToken || !canDelete) {
       return;
@@ -74,7 +71,18 @@ export function TaskDetailPage() {
       setIsDeleting(false);
     }
   }
-  if (status === "loading") {
+  if (!taskId) {
+    return <NotFoundPage />;
+  }
+  if (!accessToken) {
+    return (
+      <section className="panel" role="alert">
+        <h2>No fue posible consultar la tarea</h2>
+        <p>La sesión no está disponible.</p>
+      </section>
+    );
+  }
+  if (loadedKey !== requestKey || status === "loading") {
     return <p role="status">Consultando tarea...</p>;
   }
   if (status === "not-found") {
